@@ -9,26 +9,36 @@ import CommentService from "../../services/comment";
 
 
 
-const s3Client = new S3Client({
-    region: process.env.AWS_DEFAULT_REGION,
-});
+function getS3Client() {
+    return new S3Client({
+        endpoint: process.env.AWS_ENDPOINT_URL_S3,
+        region: process.env.AWS_REGION || "auto",
+        forcePathStyle: true,
+    });
+}
 
 const queries = {
     getAllTweets: () => TweetService.getAllTweets(),
     getSignedURLForTweet: async (parent: any, { imageType, imageName }: { imageType: string, imageName: string }, ctx: GraphqlContext) => { 
         if (!ctx.user || !ctx.user.id) throw new Error("Unauthenticated");
 
-        const allowedImageTypes = ["image/jpeg", "image/jpg", "image/png", "image/gif"];
+        const allowedImageTypes = ["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"];
 
         if (!allowedImageTypes.includes(imageType))
             throw new Error("Unsupported Image Type");
 
+        const ext = imageType.split("/")[1];
+        const cleanName = imageName.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+
         const putObjectCommand = new PutObjectCommand({
-            Bucket: process.env.AWS_S3_BUCKET,
-            Key: `uploads/${ctx.user.id}/tweets/${imageName}-${Date.now()}.${imageType}`,
+            Bucket: process.env.AWS_S3_BUCKET || "tweetopia-media",
+            Key: `uploads/${ctx.user.id}/tweets/${cleanName}-${Date.now()}.${ext}`,
+            ContentType: imageType,
         });
 
-        const signedURL = await getSignedUrl(s3Client, putObjectCommand);
+        const signedURL = await getSignedUrl(getS3Client(), putObjectCommand, {
+            expiresIn: 3600,
+        });
 
         return signedURL;
     },
