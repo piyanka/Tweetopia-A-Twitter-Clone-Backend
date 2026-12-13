@@ -17,6 +17,7 @@ datasource db {
 
 model User {
   id              String  @id @default(cuid())
+  username        String  @unique
   firstName       String
   lastName        String?
   email           String  @unique
@@ -28,6 +29,7 @@ model User {
   followers Follows[] @relation("follower")
   following Follows[] @relation("following")
   tweets    Tweet[]
+  comments  Comment[]
 }
 
 model Follows {
@@ -50,4 +52,21 @@ model Tweet {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  comments Comment[]
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  tweetId   String
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tweet  Tweet @relation(fields: [tweetId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([tweetId])
+  @@index([authorId])
 }
