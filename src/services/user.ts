@@ -1,6 +1,7 @@
 import axios from "axios";
 import { prismaClient } from "../clients/db";
 import JWTService from "./jwt";
+import { SearchService } from "./search";
 
 interface GoogleTokenResult {
     iss?: string;
@@ -36,14 +37,20 @@ class UserService {
         const user = await prismaClient.user.findUnique({ where: { email: data.email }, });
 
         if (!user) {
-            await prismaClient.user.create({
+            const baseUsername = data.email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "") || "user";
+            const generatedUsername = `${baseUsername}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+            const newUser = await prismaClient.user.create({
                 data: {
                     email: data.email,
+                    username: generatedUsername,
                     firstName: data.given_name,
                     lastName: data.family_name,
                     profileImageURL: data.picture
                 },
             });
+
+            await SearchService.indexUser(newUser);
         }
         const userInDb = await prismaClient.user.findUnique({ where: { email: data.email } });
 

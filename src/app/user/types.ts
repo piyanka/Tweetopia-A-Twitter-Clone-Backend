@@ -2,6 +2,7 @@ export const types = `#graphql
 
     type User {
         id: ID!
+        username: String!
         firstName: String!
         lastName: String
         email: String!

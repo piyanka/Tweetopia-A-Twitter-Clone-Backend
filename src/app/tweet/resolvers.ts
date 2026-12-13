@@ -5,6 +5,7 @@ import { prismaClient } from "../../clients/db";
 import { GraphqlContext } from "../../interfaces"
 import UserService from "../../services/user";
 import TweetService, { CreateTweetPayload } from "../../services/tweet";
+import CommentService from "../../services/comment";
 
 
 
@@ -55,7 +56,7 @@ const mutations = {
 const extraResolvers = {
     Tweet: {
         author: (parent: Tweet) => UserService.getUserById(parent.authorId),
-
+        comments: (parent: Tweet) => CommentService.getCommentsByTweetId(parent.id),
     },
 }
 

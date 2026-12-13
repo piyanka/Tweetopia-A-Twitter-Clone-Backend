@@ -1,5 +1,6 @@
 import { prismaClient } from "../clients/db";
 import { redisClient } from "../clients/redis";
+import { SearchService } from "./search";
 
 export interface CreateTweetPayload {
     content: string;
@@ -10,14 +11,18 @@ class TweetService {
     public static async createTweet(data: CreateTweetPayload) {
         const rateLimitFlag = await redisClient.get(`RATE_LIMIT:TWEET:${data.userId}`);
         if (rateLimitFlag) throw new Error("Please wait...");
-        const tweet = prismaClient.tweet.create({
+        const tweet = await prismaClient.tweet.create({
             data: {
                 content: data.content,
                 imageURL: data.imageURL,
                 author: { connect: { id: data.userId}},
             },
+            include: {
+                author: true,
+            },
         });
 
+        await SearchService.indexTweet(tweet);
         await redisClient.setex(`RATE_LIMIT:TWEET:${data.userId}`, 10, 1);
         await redisClient.del("ALL_TWEETS");
         return tweet;

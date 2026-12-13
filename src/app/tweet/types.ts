@@ -12,6 +12,7 @@ export const types = `#graphql
         createdAt: String
 
         author: User
+        comments: [Comment]
 
     
     
