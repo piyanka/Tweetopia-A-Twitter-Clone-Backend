@@ -6,6 +6,7 @@ import cors from 'cors';
 import { User } from './user';
 import { Tweet } from './tweet';
 import { Comment } from './comment';
+import { Search } from './search';
 import { GraphqlContext } from '../interfaces';
 import JWTService from '../services/jwt';
 
@@ -13,11 +14,13 @@ const typeDefs = `#graphql
     ${User.types}
     ${Tweet.types}
     ${Comment.types}
+    ${Search.types}
 
     type Query {
       ${User.queries}
       ${Tweet.queries}
       ${Comment.queries}
+      ${Search.queries}
     }
 
     type Mutation {
@@ -32,6 +35,7 @@ const resolvers = {
     ...User.resolvers.queries,
     ...Tweet.resolvers.queries,
     ...Comment.resolvers.queries,
+    ...Search.resolvers.queries,
   },
 
   Mutation: {
