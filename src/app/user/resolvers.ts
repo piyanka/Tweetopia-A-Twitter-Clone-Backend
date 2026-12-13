@@ -27,13 +27,16 @@ const queries = {
 const extraResolvers = {
     User: {
         tweets: (parent: User) =>
-            prismaClient.tweet.findMany({ where: { author: { id: parent.id } } }),
+            prismaClient.tweet.findMany({
+                where: { author: { id: parent.id } },
+                orderBy: { createdAt: "desc" },
+            }),
         followers: async (parent: User) => {
             const result = await prismaClient.follows.findMany({
-                where: { follower: { id: parent.id } },
+                where: { following: { id: parent.id } },
                 include: {
                     follower: true,
-                }
+                },
             });
             return result.map((el) => el.follower);
         },
@@ -41,17 +44,16 @@ const extraResolvers = {
             const result = await prismaClient.follows.findMany({
                 where: { follower: { id: parent.id } },
                 include: {
-
                     following: true,
-                }
+                },
             });
             return result.map((el) => el.following);
         },
 
-
         recommendedUsers: async (parent: User, _: any, ctx: GraphqlContext) => {
             if (!ctx.user) return [];
-            const cachedValue = await redisClient.get(`RECOMMENDED_USERS: ${ctx.user.id}`);
+            const cacheKey = `RECOMMENDED_USERS: ${ctx.user.id}`;
+            const cachedValue = await redisClient.get(cacheKey);
 
             if (cachedValue) return JSON.parse(cachedValue);
             const myFollowings = await prismaClient.follows.findMany({
@@ -63,23 +65,31 @@ const extraResolvers = {
                         include: { followers: { include: { following: true } } },
                     },
                 },
-
             });
 
-            const users: User[] = []
+            const alreadyFollowingIds = new Set(
+                myFollowings.map((e) => e.followingId)
+            );
+            const seenIds = new Set<string>();
+            const users: User[] = [];
+
             for (const followings of myFollowings) {
-                for (const followingOfFollowedUser of followings.following.followers) {
-                    if (followingOfFollowedUser.following.id !== ctx.user.id &&
-                        myFollowings.findIndex(
-                            (e) => e.followerId === followingOfFollowedUser.following.id) < 0) {
-                        users.push(followingOfFollowedUser.following)
+                for (const secondHop of followings.following.followers) {
+                    const candidate = secondHop.following;
+                    if (
+                        candidate.id !== ctx.user.id &&
+                        !alreadyFollowingIds.has(candidate.id) &&
+                        !seenIds.has(candidate.id)
+                    ) {
+                        seenIds.add(candidate.id);
+                        users.push(candidate);
                     }
                 }
             }
 
-            await redisClient.set(`RECOMMENDED_USERS: ${ctx.user.id}`, JSON.stringify(users));
+            await redisClient.set(cacheKey, JSON.stringify(users));
             return users;
-        }
+        },
     },
 };
 

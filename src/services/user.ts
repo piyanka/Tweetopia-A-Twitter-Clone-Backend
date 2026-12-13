@@ -68,17 +68,24 @@ class UserService {
     }
 
     public static followUser(from: string, to: string) {
-        return prismaClient.follows.create({
-            data: {
-                follower: { connect: {id: from}},
-                following: { connect: {id: to }},
+        if (from === to) {
+            throw new Error("You cannot follow yourself");
+        }
+        return prismaClient.follows.upsert({
+            where: {
+                followerId_followingId: { followerId: from, followingId: to },
+            },
+            update: {},
+            create: {
+                follower: { connect: { id: from } },
+                following: { connect: { id: to } },
             },
         });
     }
 
-    public static unfollowUser(from: string, to: string){
-        return prismaClient.follows.delete({
-            where: {followerId_followingId: {followerId: from, followingId: to}},
+    public static unfollowUser(from: string, to: string) {
+        return prismaClient.follows.deleteMany({
+            where: { followerId: from, followingId: to },
         });
     }
 
